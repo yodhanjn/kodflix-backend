@@ -37,8 +37,16 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// Allow frontend origin(s) — set FRONTEND_ORIGIN in Vercel to your frontend URL (comma-separated for multiple)
+const frontendOrigins = process.env.FRONTEND_ORIGIN
+  ? process.env.FRONTEND_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  : ['http://localhost:5173'];
 app.use(cors({
-  origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true); // same-origin or non-browser
+    if (frontendOrigins.includes(origin) || frontendOrigins.includes('*')) return cb(null, true);
+    return cb(null, false);
+  },
   credentials: true,
 }));
 app.use(express.json());

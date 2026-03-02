@@ -82,10 +82,11 @@ async function login(req, res) {
       { algorithm: 'HS256', expiresIn: JWT_EXPIRY }
     );
 
+    const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL;
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      secure: isProduction,
+      sameSite: isProduction ? 'none' : 'strict',
       maxAge: 24 * 60 * 60 * 1000,
     });
 
