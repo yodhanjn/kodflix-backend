@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS users (
 const app = express();
 const PORT = process.env.PORT || 5001;
 
+// Ensure users table exists (runs once; needed for Vercel serverless)
+const tableReady = pool.execute(CREATE_USERS_TABLE).catch((err) => {
+  console.error('Failed to ensure users table:', err.message);
+});
+
+app.use(async (req, res, next) => {
+  await tableReady;
+  next();
+});
+
 app.use(cors({
   origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   credentials: true,
@@ -38,25 +48,22 @@ app.get('/health', (req, res) => {
   res.json({ ok: true });
 });
 
-async function start() {
-  try {
-    await pool.execute(CREATE_USERS_TABLE);
+// Export for Vercel serverless
+module.exports = app;
+
+// Run local server when not on Vercel
+if (!process.env.VERCEL) {
+  (async () => {
+    await tableReady;
     console.log('Database ready (users table exists).');
-  } catch (err) {
-    console.error('Failed to ensure users table:', err.message);
-    process.exit(1);
-  }
-
-  const server = app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-  });
-
-  server.on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(`Port ${PORT} is already in use. Set PORT in .env to another value (e.g. 5002).`);
-    }
-    throw err;
-  });
+    const server = app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(`Port ${PORT} is already in use. Set PORT in .env to another value (e.g. 5002).`);
+      }
+      throw err;
+    });
+  })();
 }
-
-start();
